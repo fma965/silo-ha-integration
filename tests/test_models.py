@@ -171,7 +171,7 @@ def test_poster_is_absolutized_against_the_server():
     assert missing.poster_url_absolute("http://silo.test") is None
 
 
-def test_episode_title_prefers_the_episode_name():
+def test_episode_reads_the_series_from_series_title():
     """Plex parity: media_title is the episode, media_series_title the show."""
     session = SiloSession.from_payload(data.episode_session())
 
@@ -234,3 +234,34 @@ def test_undeclared_device_keeps_the_label_key():
     assert session is not None
     assert session.device_id is None
     assert session.client_key == session.label_key == "v1:7:silo_web:macos"
+
+
+def test_older_field_spellings_are_still_read():
+    """A server that sends series_name and content_id keeps working."""
+    session = SiloSession.from_payload(
+        {
+            "session_id": "1",
+            "user_id": "2",
+            "content_id": "77",
+            "series_name": "Severance",
+            "episode_name": "Bon retour",
+            "media_title": "Severance",
+        }
+    )
+
+    assert session is not None
+    assert session.content_id == "77"
+    assert session.series_name == "Severance"
+    assert session.title == "Bon retour"
+
+
+def test_episode_metadata_without_a_subtitle():
+    """A null subtitle and no adaptation reasons are tolerated."""
+    session = SiloSession.from_payload(
+        data.episode_session(subtitle=None, adaptation_reasons=None)
+    )
+
+    assert session is not None
+    assert session.subtitle_language is None
+    assert session.adaptation_reasons == ()
+    assert session.content_id == "9100"
